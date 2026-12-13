@@ -638,6 +638,10 @@ details.more-n summary{cursor:pointer;color:var(--accent);font-size:14px;margin-
 .ro .lb{color:var(--muted);font-size:13.5px;font-weight:600}
 .svbtn{margin-top:8px;min-height:36px;font-size:14px;padding:6px 12px}
 .svok{display:inline-block;margin-top:8px;color:var(--teal);font-size:14px;font-weight:600}
+.endweek{background:var(--surface2);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px;margin:0 0 12px}
+.endweek[hidden]{display:none}
+.prevro{color:var(--muted);font-style:italic}
+.prevro .ro{color:var(--muted)}
 .prevpian{border-top:1px solid var(--line);margin-top:12px;padding-top:4px}
 .page+.page{break-before:page;page-break-before:always}
 .page *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
@@ -710,6 +714,9 @@ details.more-n summary{cursor:pointer;color:var(--accent);font-size:14px;margin-
 <main class="wrap" id="v-diary" hidden>
   <p class="privacy"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Tutto si salva da solo su questo dispositivo. Solo se attivi i promemoria, un server conserva un indirizzo anonimo e gli orari scelti.</span></p>
 
+  <div id="dcEnd" class="endweek" hidden></div>
+  <div id="dcPrintWrap" style="margin:0 0 12px"><button type="button" class="tbtn primary" id="dcPrintWeek" style="width:100%;min-height:48px;justify-content:center">⎙ Stampa la settimana</button></div>
+
   <details class="card setup" id="dcSetup">
     <summary>
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>
@@ -719,7 +726,7 @@ details.more-n summary{cursor:pointer;color:var(--accent);font-size:14px;margin-
     <div class="pad">
       <div class="grid2">
         <div class="field"><label for="dc_nome">Nome</label><input type="text" id="dc_nome" data-dk="nome" autocomplete="off"></div>
-        <div class="field"><label for="dc_inizio">Data di inizio</label><input type="date" id="dc_inizio" data-dk="inizio"></div>
+        <div class="field"><div class="lab">Settimana</div><p id="dc_inizio" class="weektxt" style="margin:0;font-weight:600"></p><p class="hint" style="margin:4px 0 0">Da venerdì a giovedì: cambia da sola con «Nuova settimana».</p></div>
       </div>
 
       <div class="field">
@@ -741,7 +748,7 @@ details.more-n summary{cursor:pointer;color:var(--accent);font-size:14px;margin-
         </div>
         <div class="field"><div class="lab">Quanto spesso hai compilato questa sezione?</div><p class="hint">Conta in quante fasce (mattina e pomeriggio) hai compilato la pagina dei comportamenti. Lo calcola da solo l’app.</p><div id="dcFreq" style="font-weight:600"></div></div>
       </div>
-      <p class="hint" style="margin:0">Nome e data di inizio sono gli stessi della Scheda Crisi: se li cambi qui, cambiano anche lì.</p>
+      <p class="hint" style="margin:0">Nome e settimana sono gli stessi della Scheda Crisi: se cambi il nome qui, cambia anche lì.</p>
     </div>
   </details>
 
@@ -831,6 +838,8 @@ function condNames(){var a=[];for(var i=1;i<=4;i++)a.push(get("c"+i).trim());ret
 function parseD(s){var m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(s||"");return m?new Date(+m[1],+m[2]-1,+m[3]):null;}
 function dayDate(i){var b=parseD(get("inizio"));if(!b)return null;var d=new Date(b);d.setDate(b.getDate()+i);return d;}
 function dd(d){return String(d.getDate()).padStart(2,"0")+"/"+String(d.getMonth()+1).padStart(2,"0");}
+/* La settimana va da venerdì a giovedì */
+function weekText(b){if(!b)return "";var e=new Date(b);e.setDate(b.getDate()+6);return "Settimana da "+GGL[b.getDay()].toLowerCase()+" "+dd(b)+" a "+GGL[e.getDay()].toLowerCase()+" "+dd(e);}
 function todayIdx(){var b=parseD(get("inizio"));if(!b)return -1;var t=new Date();t.setHours(0,0,0,0);var n=Math.round((t-b)/864e5);return n>=0&&n<7?n:-1;}
 
 function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
@@ -947,11 +956,25 @@ function renderSugg(){
 function renderSetupSub(){
   var n=get("nome"),d=parseD(get("inizio"));
   var parts=[]; if(n)parts.push(n); if(d)parts.push("dal "+dd(d));
+  var wt=$("dc_inizio"); if(wt)wt.textContent=weekText(d);
   var sv=get("strat").trim(); $("dcStratSub").textContent=sv?"· "+(sv.length>28?sv.slice(0,28)+"…":sv):"· da scrivere";
   $("dcSetupSub").textContent=parts.length?"· "+parts.join(" · "):"· da compilare";
   A.setBrand("Diary card",d?("settimana dal "+d.getDate()+" "+MESI[d.getMonth()]):"bi-giornaliera");
 }
-function renderAll(){renderSetup();renderDays();renderDay();}
+/* Settimana finita (oggi dopo inizio+6): riquadro con «Stampa la settimana» e «Inizia la nuova» */
+function renderEnd(){
+  var b=parseD(get("inizio")),box=$("dcEnd"),wrap=$("dcPrintWrap"); if(!box)return;
+  var e=b?new Date(b.getFullYear(),b.getMonth(),b.getDate()+6):null, t=new Date(); t.setHours(0,0,0,0);
+  var over=!!e&&t>e;
+  box.hidden=!over; wrap.hidden=over;
+  if(!over){box.innerHTML="";return;}
+  function sd(d){return GG[d.getDay()].toLowerCase()+" "+d.getDate()+"/"+(d.getMonth()+1);}
+  box.innerHTML='<p style="margin:0 0 10px;font-weight:600">La settimana da '+sd(b)+' a '+sd(e)+' è finita.</p>'+
+    '<div style="display:flex;gap:10px;flex-wrap:wrap"><button type="button" class="tbtn" id="dcEndPrint" style="flex:1;min-width:150px;min-height:48px;justify-content:center">⎙ Stampa la settimana</button>'+
+    '<button type="button" class="tbtn primary" id="dcEndNew" style="flex:1;min-width:150px;min-height:48px;justify-content:center">↻ Inizia la nuova</button></div>';
+}
+document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible"&&A&&!view().hidden)renderEnd();});
+function renderAll(){renderEnd();renderSetup();renderDays();renderDay();}
 
 /* ---------- Eventi (solo dentro la diary card) ---------- */
 document.addEventListener("click",function(ev){
@@ -972,6 +995,8 @@ document.addEventListener("click",function(ev){
     for(var i=1;i<=4;i++){if(!get("c"+i).trim()){set("c"+i,sg.dataset.sugg);break;}}
     renderSetup(); renderDay(); return;
   }
+  if(ev.target.closest("#dcPrintWeek")||ev.target.closest("#dcEndPrint")){A.printWeek();return;}
+  if(ev.target.closest("#dcEndNew")){A.newWeek();return;}
   if(ev.target.closest("[data-open-setup]")){var s=$("dcSetup");s.open=true;s.scrollIntoView({behavior:"smooth"});return;}
 });
 function showSlot(){
@@ -988,7 +1013,6 @@ document.addEventListener("input",function(ev){
 });
 document.addEventListener("change",function(ev){
   var el=ev.target; if(!el.dataset||!el.dataset.dk)return;
-  if(el.dataset.dk==="inizio"){set("inizio",el.value); var t=todayIdx(); if(t>=0)cur.d=t; renderSetupSub(); renderDays(); renderDay();}
   if(/^c\d$/.test(el.dataset.dk))renderDay();
 });
 function toggleFast(){var k="d"+cur.d+".dig",nv=get(k)==="1"?"":"1";set(k,nv);$("dcFast").setAttribute("aria-checked",nv?"true":"false");renderDays();}
@@ -1224,6 +1248,12 @@ function missing(c){var m=[];if(!c.tipo)m.push("tipo");if(!(c.es||"").trim())m.p
 
 /* ---------- Date e testo ---------- */
 function parseD(s){var m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(s||"");return m?new Date(+m[1],+m[2]-1,+m[3]):null;}
+/* La settimana va da venerdì a giovedì: il venerdì uguale o precedente a una data */
+function venerdiDi(d){var x=new Date(d.getFullYear(),d.getMonth(),d.getDate());x.setDate(x.getDate()-((x.getDay()-5+7)%7));return x;}
+function shortD(d){return GG[d.getDay()].toLowerCase()+" "+d.getDate()+"/"+(d.getMonth()+1);}
+function weekTxt(b){if(!b)return "";var e=new Date(b);e.setDate(b.getDate()+6);return "Settimana da "+GGL[b.getDay()].toLowerCase()+" "+dd(b)+" a "+GGL[e.getDay()].toLowerCase()+" "+dd(e);}
+/* Primo uso (o dati senza data): la settimana parte dal venerdì più recente */
+function ensureInizio(){if(S&&!parseD(S.inizio)){S.inizio=fmtISO(venerdiDi(new Date()));saveNow();}}
 function fmtISO(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");}
 function dd(d){return String(d.getDate()).padStart(2,"0")+"/"+String(d.getMonth()+1).padStart(2,"0");}
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
@@ -1244,7 +1274,7 @@ function renderList(){
      '<span>La mia settimana <span class="sub" id="setupSub">'+setupSub()+'</span></span>'+
      '<svg class="chev" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg></summary>'+
      '<div class="pad"><div class="grid2"><div class="field"><label for="f_nome">Nome</label><input type="text" id="f_nome" data-s="nome" autocomplete="off" value="'+esc(S.nome)+'"></div>'+
-     '<div class="field"><label for="f_inizio">Data di inizio</label><input type="date" id="f_inizio" data-s="inizio" value="'+esc(S.inizio)+'"></div></div></div></details>';
+     '<div class="field"><div class="lab">Settimana</div><p id="f_inizio" style="margin:0;font-weight:600">'+esc(weekTxt(parseD(S.inizio)))+'</p></div></div></div></details>';
   h+='<div class="lhead"><h2>Le mie crisi</h2><a class="tbtn primary" href="#crisi/nuova">+ Nuova crisi</a></div>';
   if(!list.length){
     h+='<div class="empty">Nessuna crisi annotata. Quando ne hai una, compila la scheda appena puoi, finché la ricordi bene. Contano anche le <b>crisi sventate</b>: sono quelle in cui sei riuscita a fermarti.</div>';
@@ -1384,7 +1414,6 @@ document.addEventListener("input",function(ev){
 });
 document.addEventListener("change",function(ev){
   var el=ev.target;
-  if(el.dataset.s==="inizio"){S.inizio=el.value;save();renderList();var st=document.getElementById("setup");if(st)st.open=true;}
 });
 document.addEventListener("click",function(ev){
   var c=cur.c, b;
@@ -1446,6 +1475,7 @@ function ask(title,body,buttons){
 }
 document.getElementById("btnMenu").onclick=function(){
   openModal('<h2>Menu</h2><div class="acts" style="flex-direction:column;align-items:stretch">'+
+    '<button class="tbtn primary" id="m_week">⎙ Stampa la settimana</button>'+
     '<button class="tbtn" id="m_tr">⇄ Esporta o carica i dati</button>'+
     '<button class="tbtn" id="m_new">↻ Nuova settimana</button>'+
     '<button class="tbtn" id="m_sto">↗ Il mio andamento e le settimane passate</button>'+
@@ -1458,6 +1488,7 @@ document.getElementById("btnMenu").onclick=function(){
     '<button class="tbtn" data-close>Chiudi</button></div>'+
     '<p class="love">Made with love <span class="heart" aria-hidden="true">♥</span></p>');
   document.getElementById("m_tr").onclick=showTransfer;
+  document.getElementById("m_week").onclick=function(){setTimeout(printWeek,0);};
   document.getElementById("m_new").onclick=newWeek;
   document.getElementById("m_sto").onclick=function(){closeModal();location.hash="#storia";};
   document.getElementById("m_prom").onclick=function(){showPromemoria();};
@@ -1593,7 +1624,7 @@ function importText(t){
   /* Quello che non dipende dalla settimana: check-in, cassetta, settimane passate e i loro numeri */
   function mergeRest(){mergeList(S.check,o.check); mergeCassa(o.cassa); mergeList(S.arch,o.arch); mergeList(S.storia,o.storia);}
   function merge(){mergeWeek(S); mergeRest(); done();}
-  function done(){pruneArch();saveNow();DiaryCard.reset();route();ask("Dati caricati","<p>Le schede sono aggiornate. Puoi continuare a compilare da qui.</p>",[{t:"OK",v:0,cls:"primary"}]);}
+  function done(){ensureInizio();pruneArch();saveNow();DiaryCard.reset();route();ask("Dati caricati","<p>Le schede sono aggiornate. Puoi continuare a compilare da qui.</p>",[{t:"OK",v:0,cls:"primary"}]);}
   /* Il file è di una settimana che qui è già chiusa: i dati vanno in quella settimana, non in quella in corso */
   var old=o.wk!==S.wk&&findA(o.wk);
   if(old){
@@ -1615,15 +1646,15 @@ function importText(t){
 
 /* ---------- Nuova settimana ---------- */
 /* La settimana chiusa passa tra le settimane passate (arch) e i suoi numeri in storia.
-   La nuova data di inizio avanza di 7 giorni alla volta finché la settimana non comprende oggi: se si tocca il pulsante in ritardo, i giorni restano giusti. */
+   La nuova settimana parte dal venerdì più recente; se è già quello della settimana chiusa (o precedente), dal venerdì dopo. */
 function keepText(m){return m?(m===1?"per 1 mese":"per "+m+" mesi"):"finché non le cancelli tu";}
 function nextStart(b){
-  var t=new Date(); t.setHours(0,0,0,0); b=new Date(b); b.setDate(b.getDate()+7);
-  while(Math.round((t-b)/864e5)>=7)b.setDate(b.getDate()+7);
-  return b;
+  var n=venerdiDi(new Date());
+  if(b&&n<=b){n=new Date(b);n.setDate(n.getDate()+7);}
+  return n;
 }
 function newWeek(){
-  ask("Nuova settimana","<p>La diary card, le crisi e la pianificazione di questa settimana passano tra le <b>settimane passate</b>: potrai rileggerle su questo dispositivo "+keepText(S.archMesi)+". I numeri della settimana restano sempre in <b>Il mio andamento</b>.</p><p>Restano come sono il nome, le condotte della diary card, i check-in, la cassetta degli attrezzi e i progressi della Guida.</p><p>Hai già esportato i dati per il tutor?</p>",
+  ask("Nuova settimana","<p>La settimana che chiudi passa tra le <b>settimane passate</b>: potrai rileggerla su questo dispositivo "+keepText(S.archMesi)+". I numeri restano sempre in <b>Il mio andamento</b>.</p><p>Si svuotano: giorni, strategie, crisi, pianificazione, check-in.<br>Restano: il tuo nome, i nomi delle condotte, la cassetta.</p><p>La nuova settimana va da venerdì a giovedì. Hai già esportato i dati per il tutor?</p>",
    [{t:"Prima esporto i dati",v:"exp",cls:"primary"},{t:"Sì, nuova settimana",v:"go"},{t:"Annulla",v:0}]).then(function(v){
     if(v==="exp"){exportData();return;}
     if(v!=="go")return;
@@ -1631,7 +1662,7 @@ function newWeek(){
     var old=S, b=parseD(S.inizio), cond={};
     for(var i=1;i<=4;i++){var x=S.f["c"+i];if(x&&x.v)cond["c"+i]={v:x.v,t:Date.now()};}
     S=blank(); S.nome=old.nome; S.cassa=old.cassa; S.check=old.check; S.f=cond; S.arch=old.arch; S.storia=old.storia; S.archMesi=old.archMesi;
-    if(b)S.inizio=fmtISO(nextStart(b));
+    S.inizio=fmtISO(nextStart(b));
     pruneArch();
     if(!saveNow())ask("Spazio pieno","<p>Il dispositivo non ha più spazio per salvare. Esporta subito i dati, poi in <b>Il mio andamento</b> tieni le settimane passate per meno tempo.</p>",[{t:"OK",v:0,cls:"primary"}]);
     DiaryCard.reset(); location.hash="#diary"; route();
@@ -2109,6 +2140,22 @@ function fitPreview(){
     pg.parentNode.insertBefore(holder,pg);holder.appendChild(pg);pg.style.transform="scale("+k+")";
   });
 }
+/* «Stampa la settimana»: la sola diary card della settimana in corso (2 pagine), senza scelte.
+   Dal browser parte subito la stampa; sull'iPhone con l'app sulla Home si mostra l'anteprima con il solo pulsante del PDF */
+function printWeek(){
+  ensureInizio(); dropEmpty(); closeModal();
+  printFn=function(){return DiaryCard.buildPrint(colorPrint);};
+  printNameFn=function(){var d=new Date();return "diario-get-settimana-"+S.inizio+"-"+String(d.getHours()).padStart(2,"0")+String(d.getMinutes()).padStart(2,"0")+".pdf";};
+  var html=printFn();
+  document.getElementById("print").innerHTML=html;
+  if(!isIosApp()){setTimeout(function(){window.print();},250);return;}
+  openModal('<h2>Stampa la settimana</h2><p style="margin-top:0;color:var(--muted);font-size:14px">La diary card della settimana, in 2 pagine A4 orizzontali.</p>'+
+    '<div class="acts" style="margin:0 0 12px"><button class="tbtn primary" id="p_go">Crea il PDF</button><button class="tbtn" data-close>Chiudi</button></div>'+
+    '<div class="prev-scroll" id="prevBox">'+html+'</div>',true);
+  fitPreview();
+  document.getElementById("p_go").onclick=function(){savePdf(html);};
+  var cl=sheet.querySelector(".acts [data-close]");if(cl)cl.addEventListener("click",function(){printFn=null;printNameFn=null;});
+}
 document.getElementById("btnPrint").onclick=function(){openPrint();};
 window.addEventListener("beforeprint",function(){document.getElementById("print").innerHTML=printHTML();});
 window.addEventListener("afterprint",function(){printFn=null;printNameFn=null;});
@@ -2135,11 +2182,15 @@ function renderPian(){
   h+='<p class="intro">Prepara le situazioni difficili del weekend e di un giorno a scelta. Per ogni momento scrivi cosa farai; se prevedi una difficoltà, rispondi anche alle altre domande. Porta la scheda al gruppo di Pianificazione.</p>';
   /* Il gruppo comincia dalla revisione della pianificazione precedente (libro GET, cap. 3.2): qui c'è quella della settimana chiusa */
   var pw=prevWeek(), pr=pw&&pianHas(pw.pian)?pianRO(pw):"";
-  h+='<details class="card setup"'+(pr&&!P.rev.trim()?' open':'')+'><summary><span>Com’è andata la volta scorsa? <span class="sub">'+(P.rev.trim()?'· scritto':(pr?'· rileggi la tua pianificazione':'· facoltativo'))+'</span></span>'+
+  h+='<details class="card setup"><summary><span>Com’è andata la volta scorsa? <span class="sub">'+(P.rev.trim()?'· scritto':'· facoltativo')+'</span></span>'+
      '<svg class="chev" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg></summary>'+
      '<div class="pad"><p class="fh">Se avevi pianificato qualcosa: è successo? Hai usato le strategie? Cosa ha funzionato e cosa no?</p><textarea data-pr="rev" aria-label="Com’è andata la volta scorsa">'+esc(P.rev)+'</textarea>'+
-     (pr?'<div class="prevpian ro"><p class="flab" style="margin-top:8px">La tua pianificazione della volta scorsa</p>'+pr+'<p class="fh" style="margin-top:10px">Le strategie che hanno funzionato, anche quelle trovate in gruppo, salvale nella cassetta: così restano anche quando la settimana si chiude.</p></div>':'')+
      '</div></details>';
+  /* La pianificazione della settimana chiusa: chiusa di default, grigia, solo da leggere; non finisce nei PDF (buildPian stampa solo la settimana in corso) */
+  if(pr){var pd=parseD(pw.inizio);
+    h+='<details class="card setup prevwk"><summary><span>Rileggi la settimana scorsa'+(pd?' <span class="sub">('+shortD(pd)+' – '+shortD(new Date(pd.getFullYear(),pd.getMonth(),pd.getDate()+6))+')</span>':'')+'</span>'+
+       '<svg class="chev" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg></summary>'+
+       '<div class="pad prevro"><p class="fh" style="margin-top:0"><b>solo da leggere</b></p>'+pr+'<p class="fh" style="margin-top:10px">Le strategie che hanno funzionato, anche quelle trovate in gruppo, salvale nella cassetta: così restano anche quando la settimana si chiude.</p></div></details>';}
   h+='<div class="pdays" role="group" aria-label="Giorno">';
   PDAYS.forEach(function(d){
     var dt=pDate(d[0]), n=PSLOTS.filter(function(s){return slotFilled(d[0],s[0]);}).length;
@@ -2253,8 +2304,8 @@ function newCheck(){
 }
 function liveK(){return S.check.filter(function(k){return !k.del;});}
 function findK(id){for(var i=0;i<S.check.length;i++)if(S.check[i].id===id&&!S.check[i].del)return S.check[i];return null;}
-/* I check-in restano da una settimana all'altra; il PDF prende quelli dalla data di inizio in poi */
-function kWeek(){return liveK().filter(function(k){return !S.inizio||!k.data||k.data>=S.inizio;});}
+/* I check-in restano da una settimana all'altra; il PDF prende quelli dei 7 giorni della settimana */
+function kWeek(){var b=parseD(S.inizio),e=b?fmtISO(new Date(b.getFullYear(),b.getMonth(),b.getDate()+6)):"";return liveK().filter(function(k){return !S.inizio||!k.data||(k.data>=S.inizio&&k.data<=e);});}
 function kSort(a,b){return (a.data||"").localeCompare(b.data||"")||(a.ora||"").localeCompare(b.ora||"")||(a.t||0)-(b.t||0);}
 function halfFilled(h){
   function alt(a){return a.some(function(x){return x.v!=null||(x.n||"").trim();});}
@@ -3911,6 +3962,7 @@ function showView(v){
   document.querySelectorAll(".views [data-view], .tabbar [data-view]").forEach(function(b){if(b.dataset.view===v)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current");});
 }
 function route(){
+  ensureInizio();
   var h=location.hash.replace(/^#/,"").split("/");
   stopPlayer();
   if(h[0]!=="check")cur.k=null;
@@ -4098,10 +4150,10 @@ function showPromemoria(){
   navigator.serviceWorker.addEventListener("message",function(e){if(e.data&&e.data.tipo==="diario-vai")location.hash="#diary";});
 })();
 /* ---------- Avvio ---------- */
-S=load();
+S=load(); ensureInizio();
 try{localStorage.setItem(SK+".test","1");localStorage.removeItem(SK+".test");}catch(e){storeOK=false;document.getElementById("warnStore").hidden=false;}
 try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();}catch(e){}
-DiaryCard.init({S:function(){return S;},save:function(){save();},setBrand:setBrand});
+DiaryCard.init({S:function(){return S;},save:function(){save();},setBrand:setBrand,printWeek:printWeek,newWeek:newWeek});
 route();
 })();
 </script>
