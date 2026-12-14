@@ -966,7 +966,11 @@ function renderEnd(){
   var b=parseD(get("inizio")),box=$("dcEnd"),wrap=$("dcPrintWrap"); if(!box)return;
   var e=b?new Date(b.getFullYear(),b.getMonth(),b.getDate()+6):null, t=new Date(); t.setHours(0,0,0,0);
   var over=!!e&&t>e;
-  box.hidden=!over; wrap.hidden=over;
+  /* ultimo giorno (giovedì) dalle 18: promemoria dentro l'app, solo «Stampa la settimana»; l'avviso di fine settimana ha la precedenza */
+  var last=!over&&!!e&&+t===+e&&new Date().getHours()>=18;
+  box.hidden=!(over||last); wrap.hidden=over||last;
+  if(last){box.innerHTML='<p style="margin:0 0 10px;font-weight:600">Domani inizia la nuova settimana: ricordati di stampare questa.</p>'+
+    '<button type="button" class="tbtn primary" id="dcEndPrint" style="width:100%;min-height:48px;justify-content:center">⎙ Stampa la settimana</button>';return;}
   if(!over){box.innerHTML="";return;}
   function sd(d){return GG[d.getDay()].toLowerCase()+" "+d.getDate()+"/"+(d.getMonth()+1);}
   box.innerHTML='<p style="margin:0 0 10px;font-weight:600">La settimana da '+sd(b)+' a '+sd(e)+' è finita.</p>'+
